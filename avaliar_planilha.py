@@ -11,6 +11,7 @@
 # Como rodar (na pasta do projeto, com a chave da OpenAI no arquivo .env):
 #     python avaliar_planilha.py                          base da equipe (dados/testes_golpes.csv)
 #     python avaliar_planilha.py dados/testes_novos.csv   teste independente (mensagens novas da Maria Clara)
+#     python avaliar_planilha.py --tudo                   os dois, um depois do outro
 # O resultado sai na tela e em dados/resultados_<nome da planilha>.csv.
 
 try:
@@ -22,6 +23,7 @@ except ImportError:
 import csv
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from analise import analisar, juntar_sinais
@@ -57,11 +59,12 @@ def rodar(entrada=ENTRADA):
     saida = SAIDA if entrada == ENTRADA else entrada.with_name(f"resultados_{entrada.name}")
     linhas = list(csv.DictReader(entrada.open(encoding="utf-8-sig")))
     golpes = normais = golpes_ok = normais_ok = 0
-    for linha in linhas:
-        if not (linha.get("Entrada - texto") or "").strip():
-            continue
+    validas = [linha for linha in linhas if (linha.get("Entrada - texto") or "").strip()]
+    # várias análises ao mesmo tempo: a planilha inteira roda em poucos minutos
+    with ThreadPoolExecutor(max_workers=6) as fila:
+        fichas = list(fila.map(lambda linha: analisar(montar_mensagem(linha)), validas))
+    for linha, ficha in zip(validas, fichas):
         normal = eh_mensagem_normal(linha)
-        ficha = analisar(montar_mensagem(linha))
         risco = ficha["nivel_de_risco"]
         ok = (risco == "baixo") if normal else (risco in ("medio", "alto"))
         sinais = [item["sinal"] for item in juntar_sinais(ficha)][:2]
@@ -89,4 +92,9 @@ def rodar(entrada=ENTRADA):
 
 
 if __name__ == "__main__":
-    rodar(sys.argv[1] if len(sys.argv) > 1 else ENTRADA)
+    if len(sys.argv) > 1 and sys.argv[1] == "--tudo":   # base da equipe e teste independente, um depois do outro
+        rodar(ENTRADA)
+        print()
+        rodar(PASTA / "testes_novos.csv")
+    else:
+        rodar(sys.argv[1] if len(sys.argv) > 1 else ENTRADA)

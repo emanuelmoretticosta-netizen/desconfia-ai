@@ -104,6 +104,15 @@ Regras:
 - Avisos que alertam sobre golpes (por exemplo "nunca pedimos sua senha", "não cobramos taxa",
   "desconfie de ligações") e que não pedem nenhuma ação arriscada (pagar, passar dados, clicar em
   link desconhecido ou ligar para um número da própria mensagem) são avisos legítimos: risco "baixo".
+- O SMS de código de verificação que só informa o código e diz para não compartilhar com ninguém, sem pedir
+  para repassar o código, ligar ou clicar em link, é legítimo: risco "baixo". O golpe é quando alguém PEDE o código.
+- Falar em rentabilidade como porcentagem do CDI (por exemplo 100%, 120% ou 200% do CDI, por alguns meses) é
+  linguagem normal de investimento regulado e, sozinha, não é sinal de golpe. Golpe de investimento promete lucro
+  garantido, um valor fixo de retorno, dinheiro multiplicado em horas ou dias, ou pede Pix para uma pessoa.
+- Depois da mensagem pode vir uma "Conferência automática dos links", escrita pelo app (nunca pela mensagem).
+  Quando TODOS os links da mensagem aparecem ali como oficiais ou como plataforma conhecida de vaquinhas, e a
+  mensagem não pede Pix ou depósito para uma pessoa, senha, código, dados, nem para ligar para um número da própria
+  mensagem, e não ameaça nem apressa, trate como propaganda ou campanha legítima: risco "baixo", sem inventar sinais.
 - Se não encontrar sinais, use risco "baixo", deixe "sinais" vazio e oriente a confirmar
   pelo canal oficial antes de pagar qualquer coisa.
 """
@@ -285,7 +294,7 @@ def ficha_pela_ia(mensagem):
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": INSTRUCOES},
-                {"role": "user", "content": f"<mensagem>\n{mensagem}\n</mensagem>"},
+                {"role": "user", "content": f"<mensagem>\n{mensagem}\n</mensagem>" + conferencia_dos_links(mensagem)},
             ],
         )
         ficha = json.loads(resposta.choices[0].message.content)
@@ -293,6 +302,24 @@ def ficha_pela_ia(mensagem):
     except Exception as erro:  # sem créditos, fora do ar, tempo esgotado, resposta inválida...
         print(f"[modo de segurança] IA indisponível: {type(erro).__name__}", flush=True)
         return None
+
+
+def conferencia_dos_links(mensagem):
+    """Conta para a IA quais links da mensagem o app já reconhece como oficiais.
+    O texto é do app e vai fora das marcas <mensagem>, então a mensagem não consegue forjá-lo."""
+    oficiais = {o: marca for marca, (_, lista) in MARCAS.items() for o in lista}
+    linhas = []
+    for site in sorted(sites_do_texto(mensagem)):
+        dominio = dominio_registravel(site) or site
+        if dominio in oficiais:
+            linhas.append(f"- {site}: site oficial de {oficiais[dominio]}")
+        elif dominio == "gov.br" or dominio.endswith(".gov.br"):
+            linhas.append(f"- {site}: site oficial do governo (.gov.br)")
+        elif dominio in PLATAFORMAS_DOACAO:
+            linhas.append(f"- {site}: plataforma conhecida de vaquinhas e doações")
+    if not linhas:
+        return ""
+    return "\n\nConferência automática dos links, feita pelo app (não faz parte da mensagem):\n" + "\n".join(linhas)
 
 
 def extrair_sem_ia(mensagem):
@@ -321,9 +348,11 @@ def limpar_site(texto):
 
 
 def sites_do_texto(texto):
-    """Lista os sites escritos na mensagem, ignorando e-mails."""
+    """Lista os sites escritos na mensagem, ignorando e-mails e o caminho depois do endereço
+    (em .../Paginas/default.aspx ou .../noticia.ghtml, o nome do arquivo não é um site)."""
     sem_emails = re.sub(r"\S+@\S+", " ", texto.lower())
-    return {m.group(1) for m in PADRAO_SITE.finditer(sem_emails)}
+    sem_caminho = re.sub(r"((?:[a-z0-9-]+\.)+[a-z]{2,})/\S*", r"\1 ", sem_emails)
+    return {m.group(1) for m in PADRAO_SITE.finditer(sem_caminho)}
 
 
 def categoria_do_texto(texto):
@@ -433,7 +462,9 @@ def checar_regras(texto, sites):
         break
 
     # Ameaça bloquear ou cancelar algo, junto com link, número para ligar ou pedido de pagamento
-    if re.search(r"bloquei|bloquead|suspens|suspend|cancelad|cancelament|desativad|encerrad|\bmulta\b", t) \
+    # "encerrado" só conta como ameaça quando fala de algo da pessoa (em "encerrado o período", não é ameaça)
+    encerrar_algo = r"(conta|cart[aã]o|cadastro|cpf|benef[ií]cio|acesso|linha|whatsapp)[^.!?]{0,30}encerrad|encerr\w*[^.!?]{0,30}(conta|cart[aã]o|cadastro|cpf|benef[ií]cio|acesso)"
+    if re.search(r"bloquei|bloquead|suspens|suspend|cancelad|cancelament|desativad|\bmulta\b|" + encerrar_algo, t) \
             and (suspeitos or re.search(r"\bligue|\bligar|0800", t) or pede_pagamento) \
             and not re.search(r"(nunca|n[aã]o)[^.!?]{0,60}(bloque|suspend|cancel|desativ|multa)", t):
         achou("ameaca", "Ameaça bloquear, cancelar ou multar algo seu para assustar você.", "medio")

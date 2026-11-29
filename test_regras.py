@@ -70,6 +70,10 @@ def test_sites_que_imitam_marcas():
 
 def test_email_nao_vira_site():
     assert sites_do_texto("Pague a taxa pela chave liberacao.valores@gmail.com") == set()
+    # o nome do arquivo no fim do link não é um site (bug achado no teste independente, TA_17)
+    assert sites_do_texto("Veja em https://www.caixa.gov.br/voce/emprestimo/Paginas/default.aspx agora") == {"caixa.gov.br"}
+    assert sites_do_texto("Leia: https://g1.globo.com/economia/noticia/2026/11/28/golpe.ghtml.") == {"g1.globo.com"}
+    assert sites_do_texto("Acesse (https://nubanck-seguranca.com/login) e www.site.com.br") == {"nubanck-seguranca.com", "site.com.br"}
 
 
 def test_trecho_inventado_e_recusado():
@@ -274,3 +278,15 @@ def test_planilha_de_mensagens_novas():
         mensagem = montar_mensagem(linha)
         assert "](" not in mensagem and ".example" not in mensagem
 
+def test_conferencia_dos_links():
+    # o app conta para a IA quais links são oficiais; site parecido com marca não entra
+    import analise
+    assert "site oficial de Amazon" in analise.conferencia_dos_links("Ofertas em https://www.amazon.com.br/promo?x=1")
+    assert "plataforma conhecida" in analise.conferencia_dos_links("Ajude: https://www.vakinha.com.br/vaquinha/x")
+    assert analise.conferencia_dos_links("Resgate em https://amazon-premios-brasil.com/login") == ""
+    assert analise.conferencia_dos_links("Mensagem sem link") == ""
+
+def test_encerrado_so_e_ameaca_quando_fala_de_algo_da_pessoa():
+    assert "ameaca" in categorias("Sua conta será encerrada hoje. Regularize em https://conta-regulariza.com/agora")
+    assert "ameaca" not in categorias("Retorno-alvo por até 3 meses. Encerrado o período, o retorno passa a 80% do CDI. "
+                                "Saiba mais em https://fundos-exemplo-invest.com")
