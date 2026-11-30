@@ -8,7 +8,7 @@
 
 Projeto para o Hack Brasil 2026, trilha de **Cibersegurança**: proteção de pessoas contra fraude e phishing.
 
-**Teste agora:** [desconfia-ai.streamlit.app](https://desconfia-ai.streamlit.app) · **Página do projeto:** [emanuelmoretticosta-netizen.github.io/desconfia-ai](https://emanuelmoretticosta-netizen.github.io/desconfia-ai/)
+**Teste agora:** [desconfia-ai.streamlit.app](https://desconfia-ai.streamlit.app) · **Vídeo (3 min):** [youtu.be/MEj0aVhYK8I](https://youtu.be/MEj0aVhYK8I) · **Página do projeto:** [emanuelmoretticosta-netizen.github.io/desconfia-ai](https://emanuelmoretticosta-netizen.github.io/desconfia-ai/)
 
 Se aparecer uma tela em inglês dizendo que o app está dormindo ("This app has gone to sleep"), clique em "Yes, get this app back up!" e espere cerca de 1 minuto. O plano gratuito do Streamlit desliga apps sem visitas.
 
@@ -186,7 +186,7 @@ Transparência: as regras foram ajustadas durante o desenvolvimento usando os 40
 
 ### Sobre o WhatsApp
 
-O bot responde no WhatsApp de verdade, pelo sandbox oficial da 360dialog, parceira da Meta. O sandbox só conversa com números cadastrados, por isso a demonstração do WhatsApp está no vídeo e o teste aberto ao público é pelo site. Para abrir o bot a todos, é preciso um número oficial, e a Meta exige empresa verificada com CNPJ. O servidor já está pronto para a API oficial da Meta (WhatsApp Cloud API): falta apenas a verificação.
+O bot responde no WhatsApp de verdade, pelo sandbox oficial da 360dialog, parceira da Meta. O sandbox só conversa com números cadastrados, por isso a demonstração do WhatsApp está no [vídeo](https://youtu.be/MEj0aVhYK8I) e o teste aberto ao público é pelo site. Para abrir o bot a todos, é preciso um número oficial, e a Meta exige empresa verificada com CNPJ. O servidor já está pronto para a API oficial da Meta (WhatsApp Cloud API): falta apenas a verificação.
 
 ## O que nos diferencia
 

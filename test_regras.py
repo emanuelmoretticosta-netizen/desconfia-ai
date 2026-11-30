@@ -272,8 +272,8 @@ def test_planilha_de_mensagens_novas():
     """O teste independente lê a planilha da Maria: link em formato [texto](link) e "Grupo controle"."""
     from avaliar_planilha import ENTRADA, eh_mensagem_normal
     linhas = list(csv.DictReader(ENTRADA.with_name("testes_novos.csv").open(encoding="utf-8-sig")))
-    assert len(linhas) == 10
-    assert sum(eh_mensagem_normal(linha) for linha in linhas) == 5
+    assert len(linhas) == 20
+    assert sum(eh_mensagem_normal(linha) for linha in linhas) == 10
     for linha in linhas:
         mensagem = montar_mensagem(linha)
         assert "](" not in mensagem and ".example" not in mensagem
