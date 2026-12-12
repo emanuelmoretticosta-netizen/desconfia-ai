@@ -1,0 +1,31 @@
+# Desconfia.AI
+
+> A IA que desconfia por você. Verificador de golpes financeiros: a pessoa envia a mensagem suspeita, um print ou conta o que aconteceu, e recebe o nível de risco (baixo, médio ou alto), os sinais de golpe com a fonte e o que fazer agora. Gratuito para quem recebe a mensagem, sem cadastro. Projeto do Hack Brasil 2026, trilha Cibersegurança.
+
+## Para quem é
+Pessoas que recebem mensagens de golpe pelo celular, principalmente quem tem menos costume com tecnologia, como pessoas idosas, e as famílias que ajudam essas pessoas.
+
+## Como funciona
+- Regras fixas detectam sinais clássicos de golpe, como taxa antecipada, pedido de dados sigilosos, urgência e links suspeitos. As regras só aumentam o risco.
+- Consultas a fontes oficiais: idade do domínio no registro oficial (RDAP) e comparação com os sites oficiais de bancos, marcas e do governo.
+- A página do link é aberta pela Firecrawl, nos servidores dela, sem a pessoa acessar o site.
+- Inteligência artificial explica o resultado em linguagem simples.
+- Defesa contra mensagens que tentam enganar a IA. Se a IA ficar fora do ar, o resultado sai só com as regras.
+- Modo "Já paguei": passo a passo do MED (Mecanismo Especial de Devolução do Pix) e textos prontos para o banco e para o boletim de ocorrência.
+
+## Canais
+- App no navegador, aberto a todos: https://desconfia-ai.streamlit.app
+- WhatsApp: em fase de teste. O número aberto a todos depende da aprovação da Meta.
+
+## Testes
+- 100 mensagens (80 golpes de 26 tipos e 20 normais): acertou os 80 golpes, sem alarme falso.
+- Segundo teste, com 20 mensagens novas: acertou todas, depois de corrigirmos 3 alarmes falsos da primeira rodada.
+- Pelo menos 17 pessoas de fora da equipe usaram o app, e 8 das 9 que deram retorno confiam no resultado.
+
+## Links
+- [Página do projeto](https://emanuelmoretticosta-netizen.github.io/desconfia-ai/)
+- [App](https://desconfia-ai.streamlit.app)
+- [Código no GitHub](https://github.com/emanuelmoretticosta-netizen/desconfia-ai)
+
+## Time
+Emanuel Moretti Costa e Maria Clara de Andrade e Silva.
