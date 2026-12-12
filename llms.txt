@@ -1,6 +1,6 @@
 # Desconfia.AI
 
-> A IA que desconfia por você. Verificador de golpes financeiros: a pessoa envia a mensagem suspeita, um print ou conta o que aconteceu, e recebe o nível de risco (baixo, médio ou alto), os sinais de golpe com a fonte e o que fazer agora. Gratuito para quem recebe a mensagem, sem cadastro. Projeto do Hack Brasil 2026, trilha Cibersegurança.
+> A IA que desconfia por você. Verificador de golpes financeiros: a pessoa envia a mensagem suspeita, um print, um áudio ou conta o que aconteceu, e recebe o nível de risco (baixo, médio ou alto), os sinais de golpe com a fonte e o que fazer agora. Gratuito para quem recebe a mensagem, sem cadastro. Projeto do Hack Brasil 2026, trilha Cibersegurança.
 
 ## Para quem é
 Pessoas que recebem mensagens de golpe pelo celular, principalmente quem tem menos costume com tecnologia, como pessoas idosas, e as famílias que ajudam essas pessoas.
