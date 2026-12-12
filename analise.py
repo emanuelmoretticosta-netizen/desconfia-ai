@@ -30,7 +30,7 @@ import re
 from pathlib import Path
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import NotFoundError, OpenAI, PermissionDeniedError
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -281,6 +281,31 @@ def ler_imagem(conteudo, tipo="image/jpeg"):
     except Exception as erro:
         print(f"[print] não foi possível ler a imagem: {type(erro).__name__}", flush=True)
         return None
+
+
+def transcrever_audio(conteudo, nome="audio.wav"):
+    """Transforma em texto um áudio contando o que aconteceu. Devolve o texto, "" se não houver fala,
+    ou None se a IA falhar.
+
+    O texto entendido passa depois pela análise normal (regras fixas, conferência dos trechos e consultas).
+    """
+    if os.getenv("FORCAR_MODO_SEGURANCA") == "1" or not os.getenv("OPENAI_API_KEY"):
+        return None
+    if not nome.lower().endswith(".wav"):
+        nome = "audio.wav"  # o gravador do app grava em WAV; a OpenAI descobre o formato pelo nome
+    cliente = obter_cliente().with_options(timeout=40)  # áudio demora mais que texto
+    principal = os.getenv("MODELO_AUDIO", "gpt-4o-mini-transcribe")
+    for modelo in dict.fromkeys([principal, "whisper-1"]):
+        try:
+            resposta = cliente.audio.transcriptions.create(model=modelo, file=(nome, conteudo), language="pt")
+            return (getattr(resposta, "text", "") or "").strip()[:3000]
+        except (NotFoundError, PermissionDeniedError) as erro:
+            # modelo indisponível para esta chave: tenta uma vez com o whisper-1
+            print(f"[audio] modelo {modelo} indisponível: {type(erro).__name__}", flush=True)
+        except Exception as erro:
+            print(f"[audio] não foi possível transcrever o áudio: {type(erro).__name__}", flush=True)
+            return None
+    return None
 
 
 def ficha_pela_ia(mensagem):

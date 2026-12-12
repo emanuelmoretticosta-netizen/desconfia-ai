@@ -35,7 +35,7 @@ for _chave in ("OPENAI_API_KEY", "FIRECRAWL_API_KEY"):
             pass
 
 from analise import (  # noqa: E402
-    EXEMPLOS_PRONTOS, analisar, juntar_sinais, ler_imagem, sites_do_texto, texto_para_compartilhar,
+    EXEMPLOS_PRONTOS, analisar, juntar_sinais, ler_imagem, transcrever_audio, sites_do_texto, texto_para_compartilhar,
 )
 from pagina import escolher_link  # noqa: E402
 from verificacoes import texto_dos_dias  # noqa: E402
@@ -49,6 +49,9 @@ MAX_POR_DIA = 400      # limite somando todas as visitas do dia, para proteger o
 MAX_PRINT_MB = 8       # tamanho máximo do print enviado
 MAX_PRINTS = 5         # prints por visita (ler imagem custa uns 10 vezes mais que ler texto)
 MAX_PRINTS_POR_DIA = 60  # prints somando todas as visitas do dia
+MAX_AUDIO_MB = 10      # tamanho máximo do áudio gravado
+MAX_AUDIOS = 5         # áudios por visita
+MAX_AUDIOS_POR_DIA = 60  # áudios somando todas as visitas do dia
 MAX_PAGINAS = 5        # páginas de link abertas pela Firecrawl por visita
 MAX_PAGINAS_POR_DIA = 200  # páginas somando todas as visitas do dia (protege os créditos)
 EXEMPLOS = {texto for _, texto in EXEMPLOS_PRONTOS}
@@ -108,6 +111,16 @@ st.markdown(
         content: "Arraste o print aqui ou toque em Escolher print"; }
       [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"] > * { display: none !important; }
       [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"]::after { content: "Escolher print"; }
+      /* Gravador de áudio: maior, com texto nos botões, e o botão de parar vermelho (ele não para sozinho) */
+      .st-key-gravador [data-testid="stWidgetLabel"] p { font-size: 1.25rem; font-weight: 700; color: #13233a; line-height: 1.4; }
+      .st-key-gravador [data-testid="stAudioInput"] > div { min-height: 76px; }
+      .st-key-gravador [data-testid="stAudioInputActionButton"] {
+        width: auto !important; flex: none; white-space: nowrap; min-height: 56px; padding: 8px 18px; gap: 10px; border-radius: 12px;
+        border: 2px solid #13233a; background: #ffffff; color: #13233a; font-weight: 700; font-size: 1.05rem; }
+      .st-key-gravador [data-testid="stAudioInputActionButton"][aria-label="Record"]::after { content: "Toque para gravar"; }
+      .st-key-gravador [data-testid="stAudioInputActionButton"][aria-label="Stop recording"] {
+        background: #b3122a; border-color: #b3122a; color: #ffffff; min-height: 64px; padding: 10px 22px; font-size: 1.15rem; }
+      .st-key-gravador [data-testid="stAudioInputActionButton"][aria-label="Stop recording"]::after { content: "Toque aqui para parar"; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -165,7 +178,7 @@ def analisar_mensagem(texto, abrir_pagina=False):
 @st.cache_resource
 def contador_do_dia():
     """Contador único do app inteiro (vale para todas as visitas)."""
-    return {"dia": None, "total": 0, "prints": 0, "paginas": 0}
+    return {"dia": None, "total": 0, "prints": 0, "audios": 0, "paginas": 0}
 
 
 def contador_de_hoje():
@@ -173,6 +186,7 @@ def contador_de_hoje():
     hoje = date.today().isoformat()
     if contador["dia"] != hoje:
         contador["dia"], contador["total"], contador["prints"], contador["paginas"] = hoje, 0, 0, 0
+        contador["audios"] = 0
     return contador
 
 
@@ -211,7 +225,7 @@ def rodape():
     st.divider()
     st.caption(
         "O Desconfia.AI não dá veredito: mostra sinais de risco e o que fazer. "
-        "Na dúvida, confirme sempre pelo canal oficial. A mensagem, e o print se você enviar um, vai para a IA "
+        "Na dúvida, confirme sempre pelo canal oficial. A mensagem, e o print ou o áudio se você enviar um, vai para a IA "
         "da OpenAI só para a análise, e nós não guardamos as mensagens. Se houver um link suspeito, a página é "
         "aberta pela Firecrawl, nos servidores dela. Evite colar senhas ou documentos. "
         "Projeto para o Hack Brasil 2026."
@@ -267,18 +281,30 @@ def ler_print(arquivo):
     return ler_imagem(conteudo, "image/jpeg")
 
 
+def ouvir_audio(arquivo):
+    """Pede à IA para transformar em texto o áudio gravado."""
+    return transcrever_audio(arquivo.getvalue(), "audio.wav")  # nome fixo: o gravador grava em WAV
+
+
 def limpar_tudo():
-    """Apaga a mensagem, o print e o laudo, para começar de novo."""
+    """Apaga a mensagem, o print, o áudio e o laudo, para começar de novo."""
     st.session_state.mensagem = ""
     st.session_state.versao_print = st.session_state.get("versao_print", 0) + 1
     st.session_state.resultado = None
     st.session_state.texto_do_print = None
+    st.session_state.texto_do_audio = None
     st.session_state.texto_analisado = ""
 
 
 def iniciar_analise():
     """Marca que uma análise começou: até ela terminar, botões e campos ficam travados."""
     st.session_state.analisando = True
+
+
+def gravacao_pronta(chave):
+    """Quando a pessoa para de gravar, a análise começa sozinha (ao apagar a gravação, não)."""
+    if st.session_state.get(chave) is not None:
+        iniciar_analise()
 
 
 def usar_exemplo(texto):
@@ -320,6 +346,9 @@ def mostrar_laudo(ficha):
     if st.session_state.get("texto_do_print"):
         with st.expander("Texto que lemos no print"):
             st.text(st.session_state.texto_do_print)
+    if st.session_state.get("texto_do_audio"):
+        with st.expander("O que entendemos do áudio"):
+            st.text(st.session_state.texto_do_audio)
     if sem_ia:
         st.info("**Modo de segurança.** A inteligência artificial está indisponível agora, então este laudo usa "
                 "só as nossas regras fixas, a consulta oficial de domínios e a detecção de sites que imitam "
@@ -429,19 +458,20 @@ def mostrar_laudo(ficha):
         st.markdown(f'<table class="dados">{"".join(linhas)}</table>', unsafe_allow_html=True)
 
 
-def executar_analise(mensagem, veio_de_exemplo, chave_print):
-    """Lê o print (se houver), analisa e guarda o resultado. Roda com a tela travada."""
+def executar_analise(mensagem, veio_de_exemplo, chave_print, chave_audio):
+    """Lê o print e ouve o áudio (se houver), analisa e guarda o resultado. Roda com a tela travada."""
     texto = (mensagem or "").strip()
     usos = st.session_state.get("usos", 0)
     arquivo = None if veio_de_exemplo else st.session_state.get(chave_print)
+    audio = None if veio_de_exemplo else st.session_state.get(chave_audio)
 
-    if not texto and arquivo is None:
-        avisar("Cole uma mensagem na caixa acima ou envie um print para analisar.")
+    if not texto and arquivo is None and audio is None:
+        avisar("Cole uma mensagem na caixa acima, envie um print ou grave um áudio para analisar.")
         return
     if usos >= MAX_ANALISES:
         avisar("Você chegou ao limite de análises desta visita. Recarregue a página mais tarde para continuar.")
         return
-    gasta_credito = arquivo is not None or texto not in EXEMPLOS
+    gasta_credito = arquivo is not None or audio is not None or texto not in EXEMPLOS
     if gasta_credito and not pode_analisar_hoje():
         avisar("O Desconfia.AI atingiu o limite de análises de hoje. Volte amanhã ou use os exemplos.")
         return
@@ -451,6 +481,15 @@ def executar_analise(mensagem, veio_de_exemplo, chave_print):
     if arquivo is not None and contador_de_hoje()["prints"] >= MAX_PRINTS_POR_DIA:
         avisar("O limite de prints de hoje foi atingido. Copie o texto da mensagem e cole na caixa acima.")
         return
+    if audio is not None and st.session_state.get("audios", 0) >= MAX_AUDIOS:
+        avisar("Você chegou ao limite de áudios desta visita. Escreva a mensagem na caixa acima.")
+        return
+    if audio is not None and contador_de_hoje()["audios"] >= MAX_AUDIOS_POR_DIA:
+        avisar("O limite de áudios de hoje foi atingido. Escreva a mensagem na caixa acima.")
+        return
+    if audio is not None and len(audio.getvalue()) > MAX_AUDIO_MB * 1024 * 1024:
+        avisar(f"O áudio passou de {MAX_AUDIO_MB} MB. Grave um áudio mais curto ou escreva a mensagem na caixa acima.")
+        return
 
     # Conta no limite já no começo: assim ninguém gasta créditos cancelando análises no meio
     st.session_state.usos = usos + 1
@@ -459,6 +498,9 @@ def executar_analise(mensagem, veio_de_exemplo, chave_print):
     if arquivo is not None:
         st.session_state.prints = st.session_state.get("prints", 0) + 1
         contador_de_hoje()["prints"] += 1
+    if audio is not None:
+        st.session_state.audios = st.session_state.get("audios", 0) + 1
+        contador_de_hoje()["audios"] += 1
 
     lido = None
     if arquivo is not None:
@@ -472,6 +514,18 @@ def executar_analise(mensagem, veio_de_exemplo, chave_print):
             avisar("Não encontramos texto nesse print. Tente uma foto mais nítida ou cole o texto na caixa acima.")
             return
         texto = f"{texto}\n{lido}".strip()
+
+    ouvido = None
+    if audio is not None:
+        with st.spinner("Ouvindo o áudio..."):
+            ouvido = ouvir_audio(audio)
+        if ouvido is None:
+            avisar("Não conseguimos ouvir esse áudio agora. Tente de novo ou escreva a mensagem na caixa acima.")
+            return
+        if not ouvido:
+            avisar("Não entendemos o áudio. Tente falar mais perto do celular ou escreva na caixa acima.")
+            return
+        texto = f"{texto}\n{ouvido}".strip()
 
     # Página do link: só fora dos exemplos (um site inventado pode existir e ser de outra pessoa),
     # só com a chave da Firecrawl e dentro dos limites
@@ -493,8 +547,9 @@ def executar_analise(mensagem, veio_de_exemplo, chave_print):
         return
     st.session_state.resultado = ficha
     st.session_state.texto_do_print = lido
+    st.session_state.texto_do_audio = ouvido
     st.session_state.texto_analisado = texto
-    if lido:  # o print já foi usado: na próxima mensagem, ele não entra junto
+    if lido or ouvido:  # o print e o áudio já foram usados: na próxima mensagem, eles não entram junto
         st.session_state.versao_print = st.session_state.get("versao_print", 0) + 1
     st.session_state.rolar_para_laudo = st.session_state.usos
 
@@ -528,7 +583,8 @@ painel_entrada = st.container(border=True, key="painel_entrada")
 if ocupado:
     # A caixa de texto NÃO usa disabled: com um clique rápido (toque no touchpad), o texto colado
     # chega junto com o clique, e um campo desativado descartaria o texto. Ela só fica travada na tela.
-    st.markdown("<style>.st-key-mensagem textarea { pointer-events: none; opacity: 0.6; }</style>",
+    # O gravador também não usa disabled: desativado, o Streamlit perde o áudio que acabou de ser gravado.
+    st.markdown("<style>.st-key-mensagem textarea, .st-key-gravador { pointer-events: none; opacity: 0.6; }</style>",
                 unsafe_allow_html=True)
 with painel_entrada:
     mensagem = st.text_area(
@@ -547,6 +603,17 @@ with painel_entrada:
         disabled=ocupado,
         help="A IA lê o texto do print e analisa. O print não fica guardado. Evite prints com senhas ou documentos.",
     )
+
+    CHAVE_AUDIO = f"audio_{st.session_state.get('versao_print', 0)}"
+    with st.container(key="gravador"):
+        st.audio_input(
+            "Prefere falar? Toque no microfone e conte o que aconteceu. Quando terminar de falar, toque no "
+            "botão vermelho para parar: ele não para sozinho. A análise começa em seguida.",
+            key=CHAVE_AUDIO,
+            on_change=gravacao_pronta,
+            args=(CHAVE_AUDIO,),
+            help="A IA transforma o áudio em texto e analisa. O áudio não fica guardado.",
+        )
 
     coluna_analisar, coluna_limpar = st.columns([3, 1])
     coluna_analisar.button("Analisar mensagem", type="primary", width="stretch", on_click=iniciar_analise,
@@ -569,7 +636,8 @@ rodape()
 if ocupado:
     with area_laudo:
         try:
-            executar_analise(mensagem, st.session_state.pop("analisar_exemplo", False), CHAVE_PRINT)
+            executar_analise(mensagem, st.session_state.pop("analisar_exemplo", False), CHAVE_PRINT,
+                             CHAVE_AUDIO)
         finally:
             st.session_state.analisando = False
     st.rerun()
