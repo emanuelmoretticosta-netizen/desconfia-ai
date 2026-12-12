@@ -156,6 +156,7 @@ Como o projeto é da trilha de Cibersegurança, a própria ferramenta foi pensad
 | Orientação oficial do tipo de golpe no laudo, da biblioteca da equipe com fontes do governo |
 | Regras fixas, incluindo os golpes mais relatados, e defesa contra prompt injection |
 | Envio de print da conversa: a IA lê o texto e o app analisa |
+| No site, dá para gravar um áudio contando o que aconteceu, e a análise começa sozinha |
 | Idade do site no registro oficial de domínios |
 | Alerta de site que imita marca conhecida |
 | Modo "já paguei": passo a passo do MED, proteção do CPF e textos prontos para o banco e o boletim |
@@ -265,12 +266,26 @@ python -m pytest -q test_regras.py  # testes automáticos das regras (não usa a
 
 Para rodar o servidor do bot: `pip install -r requirements-bot.txt` e `gunicorn bot_whatsapp:app`. As variáveis de ambiente necessárias estão descritas no início de `bot_whatsapp.py`.
 
+## Operação, limites e falhas
+
+- **Chaves:** só por variáveis de ambiente (`.env` no computador, Secrets no Streamlit, painel no Render), nunca no código. O modelo está em `.env.example`.
+- **Limites por visita no site:** 15 análises, 5 prints, 5 áudios e 5 páginas abertas pela Firecrawl.
+- **Limites por dia no site, somando todas as visitas:** 400 análises, 60 prints, 60 áudios e 200 páginas. Os exemplos prontos não entram no total de análises do dia.
+- **Limites no bot:** 20 análises por número e 400 no total, por dia.
+- **Tamanhos:** mensagem de até 3.000 caracteres, print de até 8 MB e áudio de até 10 MB.
+- **Contadores:** ficam na memória e zeram quando o servidor reinicia.
+- **Tempo limite:** OpenAI, 15 s por chamada (40 s para o áudio), com uma nova tentativa automática. Firecrawl, 12 s. A mesma página não é aberta de novo por 6 horas.
+- **Se a IA falhar ou os créditos acabarem:** o texto é analisado no modo de segurança, com as regras fixas e as consultas oficiais, e o laudo avisa. Print e áudio dependem da IA: o app pede para escrever a mensagem.
+- **Se a Firecrawl falhar:** o laudo sai sem a parte da página do link.
+- **Webhooks do bot:** conferem a assinatura (Meta e Twilio) ou o segredo (Telegram e 360dialog) antes de processar a mensagem.
+- **Monitoramento recomendado:** acompanhar o uso nos painéis da OpenAI e da Firecrawl e manter a recarga automática desligada.
+
 ## Próximos passos
 
 O que planejamos e ainda não deu para fazer durante o hackathon, em ordem de prioridade:
 
 - Número oficial no WhatsApp, aberto a todos, depois da verificação da empresa na Meta
-- Mandar áudio contando o que aconteceu e receber a resposta em áudio, para quem tem dificuldade de ler ou digitar
+- Resposta em áudio e envio de áudio também no WhatsApp, para quem tem dificuldade de ler ou digitar
 - Leitura de print também no WhatsApp
 - Fonte com link em cada sinal do laudo, como sugeriram as pessoas que testaram
 - Onde denunciar: o canal oficial para denunciar o golpe, no próprio laudo
