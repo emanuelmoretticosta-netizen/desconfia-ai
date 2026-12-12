@@ -1,0 +1,5 @@
+-r requirements.txt
+-r requirements-bot.txt
+pytest==8.3.4
+openpyxl
+playwright==1.49.0; python_version < "3.13"

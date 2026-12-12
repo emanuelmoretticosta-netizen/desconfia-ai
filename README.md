@@ -242,12 +242,14 @@ cd desconfia-ai
 pip install -r requirements.txt
 ```
 
-Crie um arquivo `.env` na pasta do projeto com sua chave da OpenAI:
+Copie o `.env.example` para `.env` e preencha as chaves:
 
+```bash
+copy .env.example .env   # Windows
+cp .env.example .env     # Linux/Mac
 ```
-OPENAI_API_KEY=sua_chave_aqui
-FIRECRAWL_API_KEY=sua_chave_aqui   # opcional: sem ela, o app só não abre a página do link
-```
+
+Para rodar os testes e os scripts auxiliares, use `pip install -r requirements-dev.txt`.
 
 Depois:
 
